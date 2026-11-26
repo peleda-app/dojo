@@ -1,0 +1,23 @@
+[package]
+name = "dojo-sync"
+description = "Plans and applies the shared files dojo installs into a repository"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[package.metadata.dojo]
+kind = "library"
+
+[dependencies]
+dojo-checks.workspace = true
+dojo-model.workspace = true
+dojo-repo.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+dojo-repo-memory.workspace = true
+
+[lints]
+workspace = true

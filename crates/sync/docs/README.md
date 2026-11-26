@@ -1,0 +1,13 @@
+# dojo-sync
+
+Plans and applies the files `dojo sync` installs into a repository. Library over `dyn Repo`.
+
+## API
+
+| Item | Guarantees |
+| --- | --- |
+| `plan(repo, registry, assets) -> Plan` | reads only; `docs/RULES.md` always, `scripts/check-unsafe.sh` when the root has a `Cargo.toml`, `fuzz/run.sh` when `fuzz/` is a directory, then in nested layers every existing copy of either script and `<dir>/fuzz/run.sh` beside every `<dir>/fuzz/Cargo.toml` (in path order), `CLA.md` for noncommercial repositories, in that order; each marked `Create`, `Update` or `Unchanged`; an existing `CLA.md` is always `Unchanged`, since the maintainer fills it in; lines `AGENTS.md` and `CLAUDE.md` lack become `notes`, never writes |
+| `apply(repo, plan)` | writes exactly the planned files that change, in plan order, and returns them; stops at the first refusal |
+| `SyncError` | `Config` (unreadable or invalid `dojo.toml`), `Unknown` (not in the registry or tier mismatch), `NotAFile` (a target or a directory on the way is a symlink or a directory; nothing written), `Repo` |
+
+The tier always comes from the registry. A symlink is never written through: `plan` refuses before anything is written, and `Repo::write` refuses again at write time.

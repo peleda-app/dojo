@@ -1,0 +1,38 @@
+[tools]
+rust = "1.99"
+
+[tasks.check]
+description = "Everything CI runs on every push"
+run = [
+  "bash scripts/check-unsafe.sh",
+  "cargo fmt --check",
+  "cargo fmt --check --manifest-path fuzz/Cargo.toml",
+  "cargo check --manifest-path fuzz/Cargo.toml --bins",
+  "cargo clippy --workspace --all-targets -- -D warnings",
+  "cargo test --workspace",
+  "mise run dojo",
+]
+
+[tasks.dojo]
+description = "dojo check: an installed dojo, else the dojo checkout beside this repository"
+run = 'if command -v dojo >/dev/null; then dojo check "$PWD"; else mise exec -C ../dojo -- cargo run -q -p dojo -- check "$PWD"; fi'
+
+[tasks.load]
+description = "Load tests with their expected numbers"
+run = "cargo test --workspace --release -- --ignored load"
+
+[tasks.fuzz]
+description = "Fuzz: `mise run fuzz -- all 60` (every target 60 s), `mise run fuzz -- <target> [secs]`, `build`, `list`, `replay <target> <file>`"
+run = "bash fuzz/run.sh"
+
+[tasks.deny]
+description = "Dependency review: advisories, bans, licenses, sources"
+run = "cargo deny check"
+
+[tasks.it]
+description = "Integration tests against servers in local containers"
+run = "bash tests/integration/it.sh"
+
+[tasks.network]
+description = "Ignored tests against real third-party services"
+run = "cargo test --workspace -- --ignored network"

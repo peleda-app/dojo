@@ -1,0 +1,54 @@
+[package]
+name = "dojo-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+dojo-manifest = { path = "../crates/manifest" }
+dojo-model = { path = "../crates/model" }
+dojo-repo = { path = "../crates/repo" }
+
+[[bin]]
+name = "registry"
+path = "fuzz_targets/registry.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "repo_config"
+path = "fuzz_targets/repo_config.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cargo_manifest"
+path = "fuzz_targets/cargo_manifest.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "package_json"
+path = "fuzz_targets/package_json.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "repo_path"
+path = "fuzz_targets/repo_path.rs"
+test = false
+doc = false
+bench = false
+
+[lints.rust]
+unsafe_code = "forbid"

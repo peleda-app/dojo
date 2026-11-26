@@ -1,0 +1,37 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "apps/*"]
+exclude = ["fuzz"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT OR Apache-2.0"
+publish = false
+repository = "https://github.com/peleda-app/dojo"
+
+[workspace.dependencies]
+dojo-model = { path = "crates/model" }
+dojo-repo = { path = "crates/repo" }
+dojo-repo-fs = { path = "crates/repo-fs" }
+dojo-repo-memory = { path = "crates/repo-memory" }
+dojo-manifest = { path = "crates/manifest" }
+dojo-checks = { path = "crates/checks" }
+dojo-sync = { path = "crates/sync" }
+
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+rustix = { version = "1.1", default-features = false, features = ["std", "fs"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+thiserror = "2"
+toml = "1"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }

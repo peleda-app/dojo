@@ -1,0 +1,21 @@
+[package]
+name = "dojo-repo-memory"
+description = "In-memory Repo for tests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[package.metadata.dojo]
+kind = "implementation"
+implements = "dojo-repo"
+
+[dependencies]
+dojo-repo.workspace = true
+
+[dev-dependencies]
+dojo-repo = { workspace = true, features = ["testing"] }
+
+[lints]
+workspace = true

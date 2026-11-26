@@ -1,0 +1,12 @@
+# For a repository without Rust (shell, docs, configuration). Replace the first steps with the
+# repository's own checks; keep `mise run dojo` last.
+[tasks.check]
+description = "Everything CI runs on every push"
+run = [
+  "shellcheck -S warning $(git ls-files '*.sh')",
+  "mise run dojo",
+]
+
+[tasks.dojo]
+description = "dojo check: an installed dojo, else the dojo checkout beside this repository"
+run = 'if command -v dojo >/dev/null; then dojo check "$PWD"; else mise exec -C ../dojo -- cargo run -q -p dojo -- check "$PWD"; fi'

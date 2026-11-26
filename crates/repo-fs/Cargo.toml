@@ -1,0 +1,25 @@
+[package]
+name = "dojo-repo-fs"
+description = "Repo over a directory on disk that never follows a symlink"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[package.metadata.dojo]
+kind = "implementation"
+implements = "dojo-repo"
+
+[dependencies]
+dojo-repo.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+
+[dev-dependencies]
+dojo-repo = { workspace = true, features = ["testing"] }
+tempfile.workspace = true
+
+[lints]
+workspace = true

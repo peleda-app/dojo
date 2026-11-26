@@ -1,0 +1,34 @@
+[tools]
+rust = "1.99"
+
+[tasks.check]
+description = "Everything CI runs on every push"
+run = [
+  "bash scripts/check-unsafe.sh",
+  "cargo fmt --check",
+  "cargo fmt --check --manifest-path fuzz/Cargo.toml",
+  "cargo check --manifest-path fuzz/Cargo.toml --bins",
+  "cargo clippy --workspace --all-targets -- -D warnings",
+  "cargo test --workspace",
+  "cargo run -q -p dojo -- check .",
+]
+
+[tasks.load]
+description = "Load tests (ignored by default): a synthetic repository with 3 000 crates and 30 000 files"
+run = "cargo test --workspace -- --ignored load"
+
+[tasks.fuzz]
+description = "Fuzz: `mise run fuzz -- all 60` (every target 60 s), `mise run fuzz -- <target> [secs]`, `build`, `list`, `replay <target> <file>`"
+run = "bash fuzz/run.sh"
+
+[tasks.report]
+description = "Check every repository of the workspace beside dojo and print a summary"
+run = "cargo run -q -p dojo -- report .."
+
+[tasks.install]
+description = "Install the dojo binary into ~/.cargo/bin, so `dojo` is on PATH for every repository"
+run = "cargo install --locked --path apps/dojo"
+
+[tasks.deny]
+description = "Dependency review: licenses, advisories, bans, sources"
+run = "cargo deny check"

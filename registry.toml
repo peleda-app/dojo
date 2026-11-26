@@ -1,0 +1,91 @@
+# Every repository of the peleda-app workspace.
+# tier: open | noncommercial | private
+# status: active | merging | planned | retired
+# into: the repository a merging one moves into
+# license: overrides the tier's default license (open defaults to "MIT OR Apache-2.0")
+
+[repos.app]
+tier = "private"
+status = "active"
+
+[repos.baton]
+tier = "noncommercial"
+status = "retired"
+
+[repos.skein]
+tier = "noncommercial"
+status = "retired"
+
+[repos.smereka]
+tier = "noncommercial"
+status = "retired"
+
+[repos.rowboat]
+tier = "noncommercial"
+status = "active"
+
+[repos.bento]
+tier = "open"
+status = "active"
+
+[repos.peleda-insight]
+tier = "noncommercial"
+status = "retired"
+
+[repos.pellet]
+tier = "open"
+status = "active"
+
+[repos.rinse]
+tier = "open"
+status = "active"
+
+[repos.washer]
+tier = "open"
+status = "retired"
+
+[repos.peleda-content]
+tier = "open"
+status = "retired"
+
+[repos.dojo]
+tier = "open"
+status = "active"
+
+[repos.tinginys]
+tier = "private"
+status = "active"
+
+[repos.ui]
+tier = "private"
+status = "retired"
+
+[repos.ui-private]
+tier = "private"
+status = "retired"
+
+[repos.hallway]
+tier = "private"
+status = "active"
+
+[repos.status]
+tier = "open"
+status = "active"
+license = "MIT"
+
+[repos.sanctions]
+tier = "open"
+status = "active"
+
+[repos.favicons]
+tier = "open"
+status = "active"
+license = "MIT"
+
+[repos.favicons-deploy]
+tier = "private"
+status = "active"
+
+[repos.peleda]
+tier = "private"
+status = "retired"
