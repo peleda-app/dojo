@@ -93,3 +93,11 @@ status = "active"
 [repos.peleda]
 tier = "private"
 status = "retired"
+
+[repos.relay]
+tier = "private"
+status = "active"
+
+[repos.alerts]
+tier = "private"
+status = "active"
