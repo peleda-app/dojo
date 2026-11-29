@@ -86,6 +86,10 @@ license = "MIT"
 tier = "private"
 status = "active"
 
+[repos.usercontent]
+tier = "open"
+status = "active"
+
 [repos.peleda]
 tier = "private"
 status = "retired"
