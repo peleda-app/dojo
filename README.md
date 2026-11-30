@@ -9,7 +9,7 @@ The rules of every repository of the peleda-app workspace, the scripts they shar
 - [docs/CHECKS.md](docs/CHECKS.md): every check `dojo check` runs, its severity and how to fix it.
 - [docs/REVIEW.md](docs/REVIEW.md): the review checklist for the rules no check can enforce.
 - [registry.toml](registry.toml): every repository of the workspace with its tier and status.
-- [shared/](shared): `check-unsafe.sh` and `fuzz-run.sh`, installed into repositories by `dojo sync`.
+- [shared/](shared): `check-unsafe.sh`, `check-fast.sh` and `fuzz-run.sh`, installed into repositories by `dojo sync`.
 - [templates/](templates): `AGENTS.md`, `CLAUDE.md`, `mise.toml` (and `mise-plain.toml` for repositories without Rust), a CI workflow, `dojo.toml`, `deny.toml`, `CLA.md` and the noncommercial README section.
 - [licenses/](licenses): MIT and Apache-2.0 texts with a `{holder}` placeholder.
 

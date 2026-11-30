@@ -11,7 +11,7 @@ Status: early development. Run `mise run check` before considering a change done
 - `docs/RULES.md`: the rules, the source of every repository's copy; its first line carries the version
 - `registry.toml`: every repository of the workspace with its tier, status and license override
 - `dojo.toml`: this repository's own declaration, as every repository has one
-- `shared/`: `check-unsafe.sh` and `fuzz-run.sh`, the files `dojo sync` installs as `scripts/check-unsafe.sh` and `fuzz/run.sh`
+- `shared/`: `check-unsafe.sh`, `check-fast.sh` and `fuzz-run.sh`, the files `dojo sync` installs as `scripts/check-unsafe.sh`, `scripts/check-fast.sh` and `fuzz/run.sh`
 - `templates/`: starting points for a repository's `AGENTS.md`, `CLAUDE.md`, `mise.toml` (`mise-plain.toml` without Rust), CI workflow, `dojo.toml`, `deny.toml`, `CLA.md` and the noncommercial README section
 - `licenses/`: MIT and Apache-2.0 texts with a `{holder}` placeholder
 - `crates/*`: the model, the repository contract and its implementations, manifest parsing, checks, sync

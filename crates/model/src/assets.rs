@@ -10,6 +10,8 @@ pub struct Assets<'a> {
     pub check_unsafe: &'a str,
     /// `fuzz/run.sh`.
     pub fuzz_run: &'a str,
+    /// `scripts/check-fast.sh`.
+    pub check_fast: &'a str,
     /// `CLA.md` of noncommercial repositories.
     pub cla: &'a str,
 }
@@ -31,6 +33,7 @@ mod tests {
             rules: "<!-- dojo-rules v2 -->\n# Rules\n",
             check_unsafe: "",
             fuzz_run: "",
+            check_fast: "",
             cla: "",
         };
         assert_eq!(a.rules_header(), RULES_HEADER);

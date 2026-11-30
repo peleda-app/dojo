@@ -8,6 +8,7 @@ use std::process::{Command, Output};
 const RULES: &str = include_str!("../../../docs/RULES.md");
 const CHECK_UNSAFE: &str = include_str!("../../../shared/check-unsafe.sh");
 const FUZZ_RUN: &str = include_str!("../../../shared/fuzz-run.sh");
+const CHECK_FAST: &str = include_str!("../../../shared/check-fast.sh");
 
 const REGISTRY: &str = "[repos.fixture]\ntier = \"open\"\nstatus = \"active\"\n[repos.closed]\ntier = \"private\"\nstatus = \"active\"\n";
 
@@ -124,7 +125,12 @@ fn sync_then_check_then_break() {
     let dry = dojo(&["sync", path, "--dry-run"], &registry);
     assert_eq!(dry.status.code(), Some(0));
     let dry_text = String::from_utf8_lossy(&dry.stdout);
-    for planned in ["docs/RULES.md", "scripts/check-unsafe.sh", "fuzz/run.sh"] {
+    for planned in [
+        "docs/RULES.md",
+        "scripts/check-unsafe.sh",
+        "scripts/check-fast.sh",
+        "fuzz/run.sh",
+    ] {
         assert!(dry_text.contains(planned), "{dry_text}");
     }
     assert!(!dry_text.contains("CLA.md"));
@@ -145,12 +151,18 @@ fn sync_then_check_then_break() {
         .collect();
     assert_eq!(
         added,
-        ["docs/RULES.md", "fuzz/run.sh", "scripts/check-unsafe.sh"]
+        [
+            "docs/RULES.md",
+            "fuzz/run.sh",
+            "scripts/check-fast.sh",
+            "scripts/check-unsafe.sh"
+        ]
     );
     assert!(untouched.iter().all(|(k, v)| after.get(k) == Some(v)));
     assert_eq!(after["docs/RULES.md"], RULES.as_bytes());
     assert_eq!(after["scripts/check-unsafe.sh"], CHECK_UNSAFE.as_bytes());
     assert_eq!(after["fuzz/run.sh"], FUZZ_RUN.as_bytes());
+    assert_eq!(after["scripts/check-fast.sh"], CHECK_FAST.as_bytes());
 
     let clean = dojo(&["check", path], &registry);
     assert_eq!(

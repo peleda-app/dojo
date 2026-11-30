@@ -139,7 +139,7 @@ A binary-only crate has no library for a target to link. Either include its deco
 
 ## SHARED-SCRIPTS (error)
 
-`scripts/check-unsafe.sh` or `fuzz/run.sh`, at the root or in a nested layer (`<dir>/scripts/check-unsafe.sh`, `<dir>/fuzz/run.sh`), exists and is not byte-identical to dojo's `shared/check-unsafe.sh` or `shared/fuzz-run.sh`. `dojo sync` updates every copy and adds `<dir>/fuzz/run.sh` beside a nested `<dir>/fuzz/Cargo.toml`. **Fix:** `dojo sync`; improvements go to dojo.
+`scripts/check-unsafe.sh`, `scripts/check-fast.sh` or `fuzz/run.sh`, at the root or in a nested layer (`<dir>/scripts/check-unsafe.sh`, `<dir>/scripts/check-fast.sh`, `<dir>/fuzz/run.sh`), exists and is not byte-identical to dojo's `shared/check-unsafe.sh`, `shared/check-fast.sh` or `shared/fuzz-run.sh`. A missing `scripts/check-fast.sh` is no finding. `dojo sync` updates every copy and adds `<dir>/fuzz/run.sh` beside a nested `<dir>/fuzz/Cargo.toml`. **Fix:** `dojo sync`; improvements go to dojo.
 
 ## SHARED-DENY (warning)
 

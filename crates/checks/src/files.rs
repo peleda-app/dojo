@@ -213,6 +213,7 @@ fn first_paragraph(s: &str) -> String {
 
 const CHECK_UNSAFE: &str = "scripts/check-unsafe.sh";
 const FUZZ_RUN: &str = "fuzz/run.sh";
+const CHECK_FAST: &str = "scripts/check-fast.sh";
 
 fn ends_with_path(path: &str, tail: &str) -> bool {
     path == tail
@@ -227,6 +228,8 @@ pub fn shared_script<'a>(assets: &Assets<'a>, path: &str) -> Option<&'a str> {
         Some(assets.check_unsafe)
     } else if ends_with_path(path, FUZZ_RUN) {
         Some(assets.fuzz_run)
+    } else if ends_with_path(path, CHECK_FAST) {
+        Some(assets.check_fast)
     } else {
         None
     }
@@ -237,7 +240,11 @@ pub fn shared_script<'a>(assets: &Assets<'a>, path: &str) -> Option<&'a str> {
 pub fn shared_script_paths(tree: &Tree) -> Vec<String> {
     let mut out: Vec<String> = tree
         .files()
-        .filter(|p| ends_with_path(p, CHECK_UNSAFE) || ends_with_path(p, FUZZ_RUN))
+        .filter(|p| {
+            ends_with_path(p, CHECK_UNSAFE)
+                || ends_with_path(p, FUZZ_RUN)
+                || ends_with_path(p, CHECK_FAST)
+        })
         .map(str::to_owned)
         .collect();
     for manifest in tree.files() {

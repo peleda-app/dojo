@@ -17,6 +17,7 @@ const ASSETS: Assets<'static> = Assets {
     rules: RULES,
     check_unsafe: include_str!("../../../shared/check-unsafe.sh"),
     fuzz_run: include_str!("../../../shared/fuzz-run.sh"),
+    check_fast: include_str!("../../../shared/check-fast.sh"),
     cla: include_str!("../../../templates/CLA.md"),
 };
 const MAX_REGISTRY_FILE: u64 = dojo_model::MAX_INPUT as u64;

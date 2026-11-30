@@ -37,7 +37,7 @@ Dependencies point one way: `dojo` → `dojo-sync` → `dojo-checks` → `dojo-m
 
 ## Data flow of `dojo sync`
 
-1. `dojo_sync::plan` reads `dojo.toml`, resolves the tier in the registry, decides the targets (`docs/RULES.md`; `scripts/check-unsafe.sh` with a root `Cargo.toml`; `fuzz/run.sh` with a `fuzz/` directory; `CLA.md` for noncommercial, created once and never updated) and marks each `Create`, `Update` or `Unchanged`. A target that is a symlink or a directory, or sits under a symlinked directory, refuses the whole plan before anything is written.
+1. `dojo_sync::plan` reads `dojo.toml`, resolves the tier in the registry, decides the targets (`docs/RULES.md`; `scripts/check-unsafe.sh` and `scripts/check-fast.sh` with a root `Cargo.toml`; `fuzz/run.sh` with a `fuzz/` directory; `CLA.md` for noncommercial, created once and never updated) and marks each `Create`, `Update` or `Unchanged`. A target that is a symlink or a directory, or sits under a symlinked directory, refuses the whole plan before anything is written.
 2. With `--dry-run` the plan is printed and nothing else happens.
 3. `dojo_sync::apply` writes the changed files through `Repo::write`, which itself refuses symlinks on the way. Lines `AGENTS.md` and `CLAUDE.md` must contain are printed for the maintainer, never written.
 

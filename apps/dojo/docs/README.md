@@ -15,8 +15,8 @@ The command-line tool and the only composition root of the workspace: it picks `
 
 ## Embedded assets
 
-`docs/RULES.md`, `registry.toml`, `shared/check-unsafe.sh`, `shared/fuzz-run.sh` and `templates/CLA.md` of this repository, through `include_str!`: a rebuilt binary always ships the files of its own checkout.
+`docs/RULES.md`, `registry.toml`, `shared/check-unsafe.sh`, `shared/fuzz-run.sh`, `shared/check-fast.sh` and `templates/CLA.md` of this repository, through `include_str!`: a rebuilt binary always ships the files of its own checkout.
 
 ## Tests
 
-`tests/cli.rs` runs the binary over a fixture repository in a tempdir: check exit codes and JSON, `sync --dry-run` changes nothing, `sync` writes exactly the three planned files, a broken license fails, `report` JSON, exit 2 on bad input, and a symlinked `docs/RULES.md` that sync refuses and check reports, and `report` leaving retired repositories out unless `--all`. `tests/scripts.rs` runs `shared/fuzz-run.sh` and `shared/check-unsafe.sh` over fixture trees with a stand-in `cargo` that records its arguments.
+`tests/cli.rs` runs the binary over a fixture repository in a tempdir: check exit codes and JSON, `sync --dry-run` changes nothing, `sync` writes exactly the four planned files, a broken license fails, `report` JSON, exit 2 on bad input, and a symlinked `docs/RULES.md` that sync refuses and check reports, and `report` leaving retired repositories out unless `--all`. `tests/scripts.rs` runs `shared/fuzz-run.sh`, `shared/check-unsafe.sh` and `shared/check-fast.sh` over fixture trees (git repositories for check-fast) with a stand-in `cargo` that records its arguments; check-fast keeps separate workspaces out of the nextest filter and refuses hostile paths and package names.

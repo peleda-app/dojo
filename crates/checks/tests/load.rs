@@ -9,6 +9,7 @@ const ASSETS: Assets<'static> = Assets {
     rules: "<!-- dojo-rules v1 -->\n# Rules\n",
     check_unsafe: "#!cu\n",
     fuzz_run: "#!fr\n",
+    check_fast: "#!cf\n",
     cla: "# CLA\n",
 };
 

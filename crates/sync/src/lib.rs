@@ -85,11 +85,15 @@ fn kind(repo: &dyn Repo, path: &str) -> Result<Option<EntryKind>, SyncError> {
     }
 }
 
-const ROOT_SCRIPTS: [&str; 2] = ["scripts/check-unsafe.sh", "fuzz/run.sh"];
+const ROOT_SCRIPTS: [&str; 3] = [
+    "scripts/check-unsafe.sh",
+    "scripts/check-fast.sh",
+    "fuzz/run.sh",
+];
 
 /// Computes what `dojo sync` writes into `repo`, reading only.
 ///
-/// Always `docs/RULES.md`; `scripts/check-unsafe.sh` when the root has a `Cargo.toml`;
+/// Always `docs/RULES.md`; `scripts/check-unsafe.sh` and `scripts/check-fast.sh` when the root has a `Cargo.toml`;
 /// `fuzz/run.sh` when `fuzz/` is a directory; in nested layers, every existing copy of either
 /// script and `<dir>/fuzz/run.sh` beside every `<dir>/fuzz/Cargo.toml`; `CLA.md` for noncommercial repositories,
 /// created when missing and never updated, since the maintainer fills it in.
@@ -102,6 +106,7 @@ pub fn plan(repo: &dyn Repo, registry: &Registry, assets: &Assets) -> Result<Pla
     let mut wanted = vec![("docs/RULES.md".to_owned(), assets.rules)];
     if kind(repo, "Cargo.toml")? == Some(EntryKind::File) {
         wanted.push(("scripts/check-unsafe.sh".to_owned(), assets.check_unsafe));
+        wanted.push(("scripts/check-fast.sh".to_owned(), assets.check_fast));
     }
     if kind(repo, "fuzz")? == Some(EntryKind::Dir) {
         wanted.push(("fuzz/run.sh".to_owned(), assets.fuzz_run));
@@ -183,6 +188,7 @@ mod tests {
         rules: "<!-- dojo-rules v1 -->\n# Rules\n",
         check_unsafe: "#!cu\n",
         fuzz_run: "#!fr\n",
+        check_fast: "#!cf\n",
         cla: "# CLA\n",
     };
 
@@ -223,6 +229,7 @@ mod tests {
             [
                 ("docs/RULES.md", Change::Unchanged),
                 ("scripts/check-unsafe.sh", Change::Update),
+                ("scripts/check-fast.sh", Change::Create),
                 ("fuzz/run.sh", Change::Create),
                 ("CLA.md", Change::Create),
             ]
@@ -237,6 +244,8 @@ mod tests {
             .with_file("docs/RULES.md", ASSETS.rules)
             .with_file("scripts/check-unsafe.sh", ASSETS.check_unsafe)
             .with_file("layer/scripts/check-unsafe.sh", "old")
+            .with_file("scripts/check-fast.sh", "old")
+            .with_file("layer/scripts/check-fast.sh", ASSETS.check_fast)
             .with_file("layer/fuzz/Cargo.toml", "")
             .with_file("other/fuzz/notes.txt", "")
             .with_file("third/fuzz/Cargo.toml", "")
@@ -247,7 +256,9 @@ mod tests {
             [
                 ("docs/RULES.md", Change::Unchanged),
                 ("scripts/check-unsafe.sh", Change::Unchanged),
+                ("scripts/check-fast.sh", Change::Update),
                 ("layer/fuzz/run.sh", Change::Create),
+                ("layer/scripts/check-fast.sh", Change::Unchanged),
                 ("layer/scripts/check-unsafe.sh", Change::Update),
                 ("third/fuzz/run.sh", Change::Unchanged),
             ]
@@ -265,7 +276,10 @@ mod tests {
         assert_eq!(repo.files(), before);
         let written = apply(&repo, &p).unwrap();
         let written: Vec<_> = written.iter().map(RepoPath::as_str).collect();
-        assert_eq!(written, ["scripts/check-unsafe.sh", "CLA.md"]);
+        assert_eq!(
+            written,
+            ["scripts/check-unsafe.sh", "scripts/check-fast.sh", "CLA.md"]
+        );
         let after: Vec<_> = repo.files().into_iter().map(|(p, _)| p).collect();
         assert_eq!(
             after,
@@ -274,6 +288,7 @@ mod tests {
                 "Cargo.toml",
                 "docs/RULES.md",
                 "keep.txt",
+                "scripts/check-fast.sh",
                 "scripts/check-unsafe.sh"
             ]
         );

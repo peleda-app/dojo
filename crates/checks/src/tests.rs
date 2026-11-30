@@ -9,6 +9,7 @@ pub(crate) const ASSETS: Assets<'static> = Assets {
     rules: "<!-- dojo-rules v1 -->\n# Rules\n\nBe kind.\n",
     check_unsafe: "#!/usr/bin/env bash\necho check-unsafe\n",
     fuzz_run: "#!/usr/bin/env bash\necho fuzz\n",
+    check_fast: "#!/usr/bin/env bash\necho fast\n",
     cla: "# CLA\n",
 };
 
@@ -967,6 +968,21 @@ fn shared_scripts() {
         &check(&with(good(), &[("fuzz/run.sh", Some("echo old\n"))])),
         CheckId::SHARED_SCRIPTS,
     );
+    assert_only(
+        &check(&with(
+            good(),
+            &[("scripts/check-fast.sh", Some("echo old\n"))],
+        )),
+        CheckId::SHARED_SCRIPTS,
+    );
+    assert!(
+        check(&with(
+            good(),
+            &[("scripts/check-fast.sh", Some(ASSETS.check_fast))],
+        ))
+        .findings
+        .is_empty()
+    );
     assert!(
         check(&with(good(), &[("scripts/check-unsafe.sh", None)]))
             .findings
@@ -989,6 +1005,7 @@ fn shared_scripts_compares_copies_in_nested_layers() {
         &[
             ("layer/scripts/check-unsafe.sh", Some("echo old\n")),
             ("layer/fuzz/run.sh", Some("echo old\n")),
+            ("layer/scripts/check-fast.sh", Some("echo old\n")),
             ("layer/src/run.sh", Some("echo other\n")),
         ],
     ));
@@ -998,7 +1015,14 @@ fn shared_scripts_compares_copies_in_nested_layers() {
         .iter()
         .map(|f| f.path.as_deref().unwrap())
         .collect();
-    assert_eq!(at, ["layer/fuzz/run.sh", "layer/scripts/check-unsafe.sh"]);
+    assert_eq!(
+        at,
+        [
+            "layer/fuzz/run.sh",
+            "layer/scripts/check-fast.sh",
+            "layer/scripts/check-unsafe.sh"
+        ]
+    );
 }
 
 #[test]
