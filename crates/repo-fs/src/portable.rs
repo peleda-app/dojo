@@ -146,4 +146,14 @@ impl Root {
             _ => fs::write(self.dir.join(&shown), bytes).map_err(|e| io_error(&shown, e)),
         }
     }
+
+    pub(crate) fn set_executable(&self, path: &RepoPath) -> Result<(), RepoError> {
+        let shown = path.as_str().to_owned();
+        match self.kind(path)? {
+            None => Err(RepoError::NotFound(shown)),
+            Some(EntryKind::Symlink) => Err(RepoError::Symlink(shown)),
+            Some(EntryKind::Dir) => Err(RepoError::NotAFile(shown)),
+            Some(EntryKind::File) => Ok(()),
+        }
+    }
 }

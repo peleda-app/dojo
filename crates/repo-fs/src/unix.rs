@@ -228,4 +228,41 @@ impl Root {
         file.write_all(bytes).map_err(|e| io_error(&shown, e))?;
         file.flush().map_err(|e| io_error(&shown, e))
     }
+
+    pub(crate) fn set_executable(&self, path: &RepoPath) -> Result<(), RepoError> {
+        let shown = path.as_str().to_owned();
+        if path.is_root() {
+            return Err(RepoError::NotAFile(shown));
+        }
+        let (parent, last) = self.parent_of(path, false).map_err(|s| match s {
+            Stop::Missing(_) | Stop::File(_) => RepoError::NotFound(shown.clone()),
+            Stop::Symlink(p) => RepoError::Symlink(p),
+            Stop::Io(e) => e,
+        })?;
+        let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC | OFlags::NONBLOCK;
+        let fd = match rustix::fs::openat(&parent, last, flags, Mode::empty()) {
+            Ok(fd) => fd,
+            Err(err) => {
+                return Err(
+                    match kind_at(&parent, last).map_err(|e| io_error(&shown, e))? {
+                        Some(FileType::Symlink) => RepoError::Symlink(shown),
+                        Some(FileType::RegularFile) => io_error(&shown, err),
+                        Some(_) => RepoError::NotAFile(shown),
+                        None => RepoError::NotFound(shown),
+                    },
+                );
+            }
+        };
+        let st = rustix::fs::fstat(&fd).map_err(|e| io_error(&shown, e))?;
+        if FileType::from_raw_mode(st.st_mode as _) != FileType::RegularFile {
+            return Err(RepoError::NotAFile(shown));
+        }
+        let mode = st.st_mode as u32 & 0o7777;
+        let wanted = mode | ((mode & 0o444) >> 2);
+        if wanted != mode {
+            rustix::fs::fchmod(&fd, Mode::from_raw_mode(wanted as _))
+                .map_err(|e| io_error(&shown, e))?;
+        }
+        Ok(())
+    }
 }

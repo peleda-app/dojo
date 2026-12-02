@@ -26,6 +26,7 @@ What dojo looks at: the root `Cargo.toml` and its workspace members (exact paths
 | `LIC-CLA` | error | LIC-6 |
 | `DEP-DIRECTION` | error | LIC-5 |
 | `DEP-UNKNOWN` | warning | LIC-5 |
+| `DEP-PINS` | error | REL-4 |
 | `MOD-MANIFEST` | error | AGT-7 |
 | `MOD-DOCS` | error | DOC-1 |
 | `MOD-LINTS` | error | STYLE-7, SEC-1, MOD-8 |
@@ -38,7 +39,7 @@ What dojo looks at: the root `Cargo.toml` and its workspace members (exact paths
 | `TEST-FUZZ` | error | TEST-7, EXC-4 |
 | `RULES-COPY` | error | AGT-1 |
 | `RULES-AGENTS` | error | AGT-2, AGT-3 |
-| `SHARED-SCRIPTS` | error | AGT-6 |
+| `SHARED-SCRIPTS` | error | AGT-6, REL-4 |
 | `SHARED-DENY` | warning | SEC-5 |
 | `SHARED-GATE` | warning | AGT-7 |
 | `REPO-READ` | error | AGT-7 |
@@ -86,6 +87,19 @@ Every `path` and `git` entry of every `Cargo.toml` of the tree (workspace depend
 - the tier matrix forbids it (open → open; noncommercial → open, noncommercial; private → any): `DEP-DIRECTION`.
 
 A path that leaves the workspace (`../../../etc`, absolute, drive or UNC prefixes) is `DEP-UNKNOWN` and is never followed. **Fix:** move shared code to a repository of a tier this one may depend on.
+
+## DEP-PINS (error)
+
+Every `.github/workflows/*.yml` and `*.yaml` at the root is scanned (block-style YAML, as GitHub workflows are written; dojo does not evaluate expressions). A sibling checkout is an `actions/checkout` step whose `with: repository` is `peleda-app/<name>` (the owner compared without case) with `<name>` other than this repository. Reported:
+
+- a sibling checkout without exactly `ref: ${{ steps.siblings.outputs.<name> }}`;
+- a job with sibling checkouts but no step `id: siblings`, or one that is not after the repository's own checkout and before every sibling checkout, or whose `run` does not start with `bash ` and name `scripts/siblings-refs.sh` and `GITHUB_OUTPUT`;
+- in `ci.yml` (or `ci.yaml`): the `siblings` step without `SIBLINGS: ${{ github.event_name == 'schedule' && 'head' || 'pinned' }}` in its `env`, or `on:` without a `cron: '23 2 * * *'` schedule and `workflow_dispatch`;
+- a checkout whose `with:` is a flow mapping (`with: { ... }`), or whose repository is an expression other than `${{ github.repository }}` (`peleda-app/${{ ... }}`, `${{ github.repository_owner }}/<name>`), since neither can be verified. A checkout of another owner's repository is neither the own checkout nor a sibling;
+- `siblings.toml` missing while a workflow checks out a sibling, unreadable (a symlink included), malformed (anything but comments, one `[siblings]` table and sorted, unique `name = "<40 lowercase hex>"` lines), without an entry for a checked-out sibling, or with an entry no workflow checks out (also when no workflow checks out any sibling);
+- `scripts/siblings-refs.sh` missing while a workflow checks out a sibling (its contents are `SHARED-SCRIPTS`).
+
+Whether a job actually runs on the canary schedule (its `if:`) is not checked; `templates/ci.yml` shows conditions that do. **Fix:** follow `templates/ci.yml`; `dojo siblings bump` writes `siblings.toml`, `dojo sync` installs the script.
 
 ## MOD-MANIFEST (error)
 
@@ -139,7 +153,7 @@ A binary-only crate has no library for a target to link. Either include its deco
 
 ## SHARED-SCRIPTS (error)
 
-`scripts/check-unsafe.sh`, `scripts/check-fast.sh` or `fuzz/run.sh`, at the root or in a nested layer (`<dir>/scripts/check-unsafe.sh`, `<dir>/scripts/check-fast.sh`, `<dir>/fuzz/run.sh`), exists and is not byte-identical to dojo's `shared/check-unsafe.sh`, `shared/check-fast.sh` or `shared/fuzz-run.sh`. A missing `scripts/check-fast.sh` is no finding. `dojo sync` updates every copy and adds `<dir>/fuzz/run.sh` beside a nested `<dir>/fuzz/Cargo.toml`. **Fix:** `dojo sync`; improvements go to dojo.
+`scripts/check-unsafe.sh`, `scripts/check-fast.sh`, `scripts/siblings-refs.sh`, `scripts/check-ci-siblings.sh` or `fuzz/run.sh`, at the root or in a nested layer (`<dir>/scripts/...`, `<dir>/fuzz/run.sh`), exists and is not byte-identical to dojo's `shared/check-unsafe.sh`, `shared/check-fast.sh`, `shared/siblings-refs.sh`, `shared/check-ci-siblings.sh` or `shared/fuzz-run.sh`. A missing `scripts/check-fast.sh` is no finding. `dojo sync` updates every copy and adds `<dir>/fuzz/run.sh` beside a nested `<dir>/fuzz/Cargo.toml`. **Fix:** `dojo sync`; improvements go to dojo.
 
 ## SHARED-DENY (warning)
 

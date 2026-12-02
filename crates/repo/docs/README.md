@@ -15,6 +15,7 @@ The contract for access to a repository tree. Everything in dojo that looks at a
 | `Repo::exists(path)` | `kind(path)` is `Some`; a dangling symlink exists |
 | `Repo::read(path, max_len)` | the bytes of a regular file; `TooLarge` when longer than `max_len` (never holds more than `max_len + 1` bytes); `NotAFile` for directories, the root and special files; `Symlink`; `NotFound` (also under a file) |
 | `Repo::write(path, bytes)` | creates or truncates and writes; creates missing parent directories; refuses `Symlink` (the file or any directory on the way, dangling links included), `NotAFile` (a directory), `NotADirectory` (a file in place of a parent), `InvalidPath` (the root); nothing is written on refusal |
+| `Repo::set_executable(path)` | adds execute wherever read is allowed, keeps contents, idempotent; `NotFound`, `NotAFile` (directories, the root), `Symlink` (the file or any directory on the way); a no-op success where the platform has no executable bit |
 | `RepoError` | `InvalidPath`, `NotFound`, `NotAFile`, `NotADirectory`, `Symlink`, `TooLarge`, `Io`; paths repository-relative; never file contents |
 
 Every guarantee holds for every directory on the way, not only the last component: no operation ever follows a symlink.
@@ -27,6 +28,6 @@ Map `RepoPath` onto its storage without ever resolving a symlink, refuse instead
 
 Feature `testing`: `dojo_repo::testing::repo(|fixtures| Box::new(MyRepo::from(fixtures)))`, where `fixtures` is a list of `(path, Fixture::File(bytes) | Fixture::Dir | Fixture::Symlink(target))`; parents of listed paths are directories. `testing::repo_without_symlinks` skips the symlink cases for storage that cannot hold symlinks.
 
-Cases: listing (order, full paths, nested, empty, missing, a file), reading (text, empty with limit 0, binary), the size limit (equal, one over, over 1 MiB), missing paths (also under a file), directories and the root, writes and rereads (truncate, empty, deep parents, listing shows them), write refusals (over a directory, under a file, the root), and symlinks (to a file, to a directory, to `/etc`, to `../../..`, dangling, nested): listed as symlinks, never read, listed through, statted through or written through, targets untouched.
+Cases: listing (order, full paths, nested, empty, missing, a file), reading (text, empty with limit 0, binary), the size limit (equal, one over, over 1 MiB), missing paths (also under a file), directories and the root, writes and rereads (truncate, empty, deep parents, listing shows them), write refusals (over a directory, under a file, the root), `set_executable` (contents kept, idempotent, missing, under a file, directories, the root), and symlinks (to a file, to a directory, to `/etc`, to `../../..`, dangling, nested): listed as symlinks, never read, listed through, statted through, written through or made executable, targets untouched.
 
 Implementations: `dojo-repo-fs`, `dojo-repo-memory`.

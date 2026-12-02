@@ -214,6 +214,8 @@ fn first_paragraph(s: &str) -> String {
 const CHECK_UNSAFE: &str = "scripts/check-unsafe.sh";
 const FUZZ_RUN: &str = "fuzz/run.sh";
 const CHECK_FAST: &str = "scripts/check-fast.sh";
+const SIBLINGS_REFS: &str = crate::pins::SIBLINGS_REFS;
+const CHECK_CI_SIBLINGS: &str = crate::pins::CHECK_CI_SIBLINGS;
 
 fn ends_with_path(path: &str, tail: &str) -> bool {
     path == tail
@@ -230,6 +232,10 @@ pub fn shared_script<'a>(assets: &Assets<'a>, path: &str) -> Option<&'a str> {
         Some(assets.fuzz_run)
     } else if ends_with_path(path, CHECK_FAST) {
         Some(assets.check_fast)
+    } else if ends_with_path(path, SIBLINGS_REFS) {
+        Some(assets.siblings_refs)
+    } else if ends_with_path(path, CHECK_CI_SIBLINGS) {
+        Some(assets.check_ci_siblings)
     } else {
         None
     }
@@ -244,6 +250,8 @@ pub fn shared_script_paths(tree: &Tree) -> Vec<String> {
             ends_with_path(p, CHECK_UNSAFE)
                 || ends_with_path(p, FUZZ_RUN)
                 || ends_with_path(p, CHECK_FAST)
+                || ends_with_path(p, SIBLINGS_REFS)
+                || ends_with_path(p, CHECK_CI_SIBLINGS)
         })
         .map(str::to_owned)
         .collect();

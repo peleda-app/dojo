@@ -1,7 +1,8 @@
 //! `dojo`: checks a repository against the workspace rules, syncs the shared files
-//! into it, and reports over every repository of a workspace.
+//! into it, reports over every repository of a workspace, and pins the sibling commits CI checks out.
 
 mod output;
+mod siblings;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -18,6 +19,8 @@ const ASSETS: Assets<'static> = Assets {
     check_unsafe: include_str!("../../../shared/check-unsafe.sh"),
     fuzz_run: include_str!("../../../shared/fuzz-run.sh"),
     check_fast: include_str!("../../../shared/check-fast.sh"),
+    siblings_refs: include_str!("../../../shared/siblings-refs.sh"),
+    check_ci_siblings: include_str!("../../../shared/check-ci-siblings.sh"),
     cla: include_str!("../../../templates/CLA.md"),
 };
 const MAX_REGISTRY_FILE: u64 = dojo_model::MAX_INPUT as u64;
@@ -76,6 +79,38 @@ enum Command {
     },
     /// Print the rules.
     Rules,
+    /// Manage the sibling commits CI checks out (`siblings.toml`).
+    Siblings {
+        #[command(subcommand)]
+        command: SiblingsCommand,
+    },
+}
+
+#[derive(Subcommand)]
+enum SiblingsCommand {
+    /// Pin siblings to their local HEAD; all pinned siblings when none is named.
+    Bump {
+        /// Siblings to pin; a name not yet pinned is added.
+        names: Vec<String>,
+        /// Pin a sibling even when it has uncommitted changes.
+        #[arg(long)]
+        allow_dirty: bool,
+        /// The repository whose siblings.toml changes.
+        #[arg(short = 'C', long = "repo", default_value = ".")]
+        repo: PathBuf,
+        /// The directory holding the siblings (default: the repository's parent).
+        #[arg(long)]
+        workspace: Option<PathBuf>,
+    },
+    /// Print each pin, the sibling's local HEAD, the commits between and whether HEAD is pushed.
+    Status {
+        /// The repository whose siblings.toml is read.
+        #[arg(short = 'C', long = "repo", default_value = ".")]
+        repo: PathBuf,
+        /// The directory holding the siblings (default: the repository's parent).
+        #[arg(long)]
+        workspace: Option<PathBuf>,
+    },
 }
 
 fn main() -> ExitCode {
@@ -152,6 +187,17 @@ fn run(cli: Cli) -> Result<ExitCode> {
             print!("{RULES}");
             Ok(ExitCode::SUCCESS)
         }
+        Command::Siblings { command } => match command {
+            SiblingsCommand::Bump {
+                names,
+                allow_dirty,
+                repo,
+                workspace,
+            } => siblings::bump(&repo, workspace.as_deref(), &names, allow_dirty),
+            SiblingsCommand::Status { repo, workspace } => {
+                siblings::status(&repo, workspace.as_deref())
+            }
+        },
     }
 }
 

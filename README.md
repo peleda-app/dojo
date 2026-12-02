@@ -9,7 +9,7 @@ The rules of every repository of the peleda-app workspace, the scripts they shar
 - [docs/CHECKS.md](docs/CHECKS.md): every check `dojo check` runs, its severity and how to fix it.
 - [docs/REVIEW.md](docs/REVIEW.md): the review checklist for the rules no check can enforce.
 - [registry.toml](registry.toml): every repository of the workspace with its tier and status.
-- [shared/](shared): `check-unsafe.sh`, `check-fast.sh` and `fuzz-run.sh`, installed into repositories by `dojo sync`.
+- [shared/](shared): `check-unsafe.sh`, `check-fast.sh`, `fuzz-run.sh`, `siblings-refs.sh` and `check-ci-siblings.sh`, installed into repositories by `dojo sync`.
 - [templates/](templates): `AGENTS.md`, `CLAUDE.md`, `mise.toml` (and `mise-plain.toml` for repositories without Rust), a CI workflow, `dojo.toml`, `deny.toml`, `CLA.md` and the noncommercial README section.
 - [licenses/](licenses): MIT and Apache-2.0 texts with a `{holder}` placeholder.
 
@@ -20,6 +20,8 @@ dojo check [PATH] [--format text|json] [--report]   # check one repository; exit
 dojo sync [PATH] [--dry-run]                          # write docs/RULES.md and the shared scripts (nested layers too)
 dojo report <WORKSPACE> [--format text|json] [--all]  # check every registered repository found in WORKSPACE
 dojo rules                                            # print the rules
+dojo siblings bump [NAME...] [--allow-dirty]          # pin siblings.toml to the siblings' local HEADs
+dojo siblings status                                  # pins against local HEADs, commits between, pushed or not
 ```
 
 `--registry <file>` replaces the embedded `registry.toml`.
@@ -49,6 +51,17 @@ reason = "why this exception is needed"
 ### Running dojo from another repository
 
 `mise run install` here puts `dojo` on PATH. Without it, the `dojo` task of the templates runs `mise exec -C ../dojo -- cargo run -q -p dojo -- check "$PWD"`, which needs no Rust toolchain in the calling repository. `mise exec -C` changes the working directory, so a relative `PATH` would be resolved inside dojo: scripts and orchestrators always pass absolute paths (`"$PWD"`). `dojo report` lists active, merging and planned repositories; retired ones still on disk get one line, and `--all` checks them too.
+
+From another repository of the workspace without an installed `dojo`, with that repository as the working directory:
+
+```sh
+cargo run -q --manifest-path ../dojo/Cargo.toml -p dojo -- check "$PWD"
+cargo run -q --manifest-path ../dojo/Cargo.toml -p dojo -- sync "$PWD"
+cargo run -q --manifest-path ../dojo/Cargo.toml -p dojo -- siblings bump [NAME...] [--allow-dirty]
+cargo run -q --manifest-path ../dojo/Cargo.toml -p dojo -- siblings status
+```
+
+(`mise exec -C ../dojo -- cargo run ...` uses dojo's toolchain pin, but changes the working directory: then pass `-C "$PWD"` to `siblings`.)
 
 ## Development
 

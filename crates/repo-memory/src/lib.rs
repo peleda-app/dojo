@@ -3,7 +3,7 @@
 //! Symlinks are stored with their target and never resolved, exactly as
 //! `dojo-repo-fs` treats them on disk.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::RwLock;
 
 use dojo_repo::{Entry, EntryKind, Repo, RepoError, RepoPath};
@@ -20,6 +20,7 @@ enum Node {
 pub struct MemoryRepo {
     name: String,
     nodes: RwLock<BTreeMap<String, Node>>,
+    executable: RwLock<BTreeSet<String>>,
 }
 
 impl MemoryRepo {
@@ -28,6 +29,7 @@ impl MemoryRepo {
         MemoryRepo {
             name: name.into(),
             nodes: RwLock::new(BTreeMap::new()),
+            executable: RwLock::new(BTreeSet::new()),
         }
     }
 
@@ -69,7 +71,22 @@ impl MemoryRepo {
         }
     }
 
+    /// Whether `path` is a file marked executable by [`Repo::set_executable`].
+    /// A write keeps the mark, as on disk; [`MemoryRepo::with_file`] clears it.
+    pub fn is_executable(&self, path: &str) -> bool {
+        matches!(self.lock_read().get(path), Some(Node::File(_)))
+            && self
+                .executable
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .contains(path)
+    }
+
     fn insert(&self, path: &str, node: Node) {
+        self.executable
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(path);
         let path = RepoPath::new(path).expect("valid fixture path");
         let mut nodes = self.lock_write();
         let mut dir = RepoPath::root();
@@ -226,6 +243,23 @@ impl Repo for MemoryRepo {
         nodes.insert(path.as_str().to_owned(), Node::File(bytes.to_vec()));
         Ok(())
     }
+
+    fn set_executable(&self, path: &RepoPath) -> Result<(), RepoError> {
+        let shown = path.as_str().to_owned();
+        let nodes = self.lock_read();
+        match locate(&nodes, path)? {
+            Walk::Found(Some(Node::File(_))) => {
+                self.executable
+                    .write()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .insert(shown);
+                Ok(())
+            }
+            Walk::Found(Some(Node::Dir)) => Err(RepoError::NotAFile(shown)),
+            Walk::Found(Some(Node::Symlink(_))) => Err(RepoError::Symlink(shown)),
+            Walk::Found(None) | Walk::UnderFile => Err(RepoError::NotFound(shown)),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -260,6 +294,13 @@ mod tests {
         assert_eq!(r.symlink_target("l").as_deref(), Some("/etc"));
         assert_eq!(r.symlink_target("a/b"), None);
         assert_eq!(r.name(), "m");
+        assert!(!r.is_executable("a/b"));
+        r.set_executable(&RepoPath::new("a/b").unwrap()).unwrap();
+        assert!(r.is_executable("a/b"));
+        r.write(&RepoPath::new("a/b").unwrap(), b"2").unwrap();
+        assert!(r.is_executable("a/b"));
+        let r = r.with_file("a/b", "3");
+        assert!(!r.is_executable("a/b"));
     }
 
     #[test]

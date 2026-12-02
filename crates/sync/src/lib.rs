@@ -4,7 +4,10 @@
 //! [`Repo::write`], which never writes through a symlink. Nothing else is touched:
 //! lines `AGENTS.md` and `CLAUDE.md` must contain are returned as notes, never written.
 
-use dojo_checks::{MAX_TEXT, Text, read_text, shared_script, shared_script_paths, walk};
+use dojo_checks::{
+    CHECK_CI_SIBLINGS, MAX_TEXT, SIBLINGS_FILE, SIBLINGS_REFS, Text, read_text, shared_script,
+    shared_script_paths, walk, workflow_siblings,
+};
 use dojo_model::{Assets, Registry, RepoConfig, Tier};
 use dojo_repo::{EntryKind, Repo, RepoError, RepoPath};
 use thiserror::Error;
@@ -44,6 +47,8 @@ pub struct PlannedWrite {
     pub path: RepoPath,
     /// Its full contents.
     pub contents: String,
+    /// Whether applying marks the file executable (every shared script).
+    pub executable: bool,
     /// What applying does.
     pub change: Change,
 }
@@ -85,16 +90,20 @@ fn kind(repo: &dyn Repo, path: &str) -> Result<Option<EntryKind>, SyncError> {
     }
 }
 
-const ROOT_SCRIPTS: [&str; 3] = [
+const ROOT_SCRIPTS: [&str; 5] = [
     "scripts/check-unsafe.sh",
     "scripts/check-fast.sh",
     "fuzz/run.sh",
+    SIBLINGS_REFS,
+    CHECK_CI_SIBLINGS,
 ];
 
 /// Computes what `dojo sync` writes into `repo`, reading only.
 ///
 /// Always `docs/RULES.md`; `scripts/check-unsafe.sh` and `scripts/check-fast.sh` when the root has a `Cargo.toml`;
-/// `fuzz/run.sh` when `fuzz/` is a directory; in nested layers, every existing copy of either
+/// `fuzz/run.sh` when `fuzz/` is a directory; `scripts/siblings-refs.sh` when `siblings.toml`
+/// exists or a workflow checks out a sibling, and `scripts/check-ci-siblings.sh` when, in
+/// addition, the root has a `Cargo.toml` (both kept in step wherever they exist); in nested layers, every existing copy of either
 /// script and `<dir>/fuzz/run.sh` beside every `<dir>/fuzz/Cargo.toml`; `CLA.md` for noncommercial repositories,
 /// created when missing and never updated, since the maintainer fills it in.
 /// Fails without writing when the repository is unknown or a target is a symlink or directory.
@@ -111,7 +120,15 @@ pub fn plan(repo: &dyn Repo, registry: &Registry, assets: &Assets) -> Result<Pla
     if kind(repo, "fuzz")? == Some(EntryKind::Dir) {
         wanted.push(("fuzz/run.sh".to_owned(), assets.fuzz_run));
     }
-    for path in shared_script_paths(&walk(repo)) {
+    let tree = walk(repo);
+    let checks_out = !workflow_siblings(repo, &tree, &config.repo.name).is_empty();
+    if checks_out || kind(repo, SIBLINGS_FILE)?.is_some() || tree.is_file(SIBLINGS_REFS) {
+        wanted.push((SIBLINGS_REFS.to_owned(), assets.siblings_refs));
+    }
+    if (checks_out && tree.is_file("Cargo.toml")) || tree.is_file(CHECK_CI_SIBLINGS) {
+        wanted.push((CHECK_CI_SIBLINGS.to_owned(), assets.check_ci_siblings));
+    }
+    for path in shared_script_paths(&tree) {
         if let Some(contents) = shared_script(assets, &path)
             && !ROOT_SCRIPTS.contains(&path.as_str())
         {
@@ -136,6 +153,7 @@ pub fn plan(repo: &dyn Repo, registry: &Registry, assets: &Assets) -> Result<Pla
         writes.push(PlannedWrite {
             path: RepoPath::new(path)?,
             contents: contents.to_owned(),
+            executable: path.ends_with(".sh"),
             change,
         });
     }
@@ -163,17 +181,22 @@ pub fn plan(repo: &dyn Repo, registry: &Registry, assets: &Assets) -> Result<Pla
     })
 }
 
-/// Writes every changed file of `plan` and returns their paths, in plan order.
+/// Writes every changed file of `plan` and returns their paths, in plan order; a written
+/// shared script is marked executable.
 ///
 /// Stops at the first refusal; files written before it stay written.
 pub fn apply(repo: &dyn Repo, plan: &Plan) -> Result<Vec<RepoPath>, SyncError> {
     let mut written = Vec::new();
     for w in plan.changes() {
+        let refused = |e| match e {
+            RepoError::Symlink(s) => SyncError::NotAFile(s),
+            e => SyncError::Repo(e),
+        };
         repo.write(&w.path, w.contents.as_bytes())
-            .map_err(|e| match e {
-                RepoError::Symlink(s) => SyncError::NotAFile(s),
-                e => SyncError::Repo(e),
-            })?;
+            .map_err(refused)?;
+        if w.executable {
+            repo.set_executable(&w.path).map_err(refused)?;
+        }
         written.push(w.path.clone());
     }
     Ok(written)
@@ -189,6 +212,8 @@ mod tests {
         check_unsafe: "#!cu\n",
         fuzz_run: "#!fr\n",
         check_fast: "#!cf\n",
+        siblings_refs: "#!sr\n",
+        check_ci_siblings: "#!ccs\n",
         cla: "# CLA\n",
     };
 
@@ -343,5 +368,60 @@ mod tests {
             plan(&broken, &registry(), &ASSETS),
             Err(SyncError::Config(_))
         ));
+    }
+
+    const CI: &str = "on: push\njobs:\n  a:\n    steps:\n      - uses: actions/checkout@v7\n      - uses: actions/checkout@v7\n        with:\n          repository: peleda-app/n\n";
+
+    #[test]
+    fn installs_sibling_scripts_where_ci_checks_out_siblings() {
+        let repo = MemoryRepo::new("o")
+            .with_file("Cargo.toml", "[workspace]\n")
+            .with_file("docs/RULES.md", ASSETS.rules)
+            .with_file(".github/workflows/ci.yml", CI);
+        let p = plan(&repo, &registry(), &ASSETS).unwrap();
+        assert_eq!(
+            paths(&p),
+            [
+                ("docs/RULES.md", Change::Unchanged),
+                ("scripts/check-unsafe.sh", Change::Create),
+                ("scripts/check-fast.sh", Change::Create),
+                ("scripts/siblings-refs.sh", Change::Create),
+                ("scripts/check-ci-siblings.sh", Change::Create),
+            ]
+        );
+        assert!(p.writes.iter().skip(1).all(|w| w.executable));
+        assert!(!p.writes[0].executable);
+        apply(&repo, &p).unwrap();
+        assert!(repo.is_executable("scripts/siblings-refs.sh"));
+        assert!(repo.is_executable("scripts/check-ci-siblings.sh"));
+        assert!(!repo.is_executable("docs/RULES.md"));
+        assert_eq!(
+            plan(&repo, &registry(), &ASSETS).unwrap().changes().count(),
+            0
+        );
+
+        let plain = MemoryRepo::new("o")
+            .with_file("docs/RULES.md", ASSETS.rules)
+            .with_file("siblings.toml", "[siblings]\n");
+        let p = plan(&plain, &registry(), &ASSETS).unwrap();
+        assert_eq!(
+            paths(&p),
+            [
+                ("docs/RULES.md", Change::Unchanged),
+                ("scripts/siblings-refs.sh", Change::Create),
+            ]
+        );
+
+        let kept = MemoryRepo::new("o")
+            .with_file("docs/RULES.md", ASSETS.rules)
+            .with_file("scripts/check-ci-siblings.sh", "old");
+        let p = plan(&kept, &registry(), &ASSETS).unwrap();
+        assert_eq!(
+            paths(&p),
+            [
+                ("docs/RULES.md", Change::Unchanged),
+                ("scripts/check-ci-siblings.sh", Change::Update),
+            ]
+        );
     }
 }

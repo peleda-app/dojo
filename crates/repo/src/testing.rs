@@ -51,6 +51,7 @@ pub fn repo_without_symlinks(make: impl Fn(&[(&str, Fixture)]) -> Box<dyn Repo>)
     directories(&make);
     writes(&make);
     write_refusals(&make);
+    executables(&make);
 }
 
 fn assert_send_sync<T: Send + Sync>() {}
@@ -214,6 +215,40 @@ fn writes(make: &impl Fn(&[(&str, Fixture)]) -> Box<dyn Repo>) {
     );
 }
 
+fn executables(make: &impl Fn(&[(&str, Fixture)]) -> Box<dyn Repo>) {
+    let r = make(&tree());
+    r.set_executable(&p("a.txt")).unwrap();
+    r.set_executable(&p("a.txt")).unwrap();
+    assert_eq!(
+        r.read(&p("a.txt"), 1024).unwrap(),
+        b"alpha",
+        "set_executable keeps contents"
+    );
+    r.write(&p("a.txt"), b"again").unwrap();
+    assert_eq!(r.read(&p("a.txt"), 1024).unwrap(), b"again");
+    assert!(
+        matches!(r.set_executable(&p("nope")), Err(RepoError::NotFound(_))),
+        "set_executable on nothing is NotFound"
+    );
+    assert!(
+        matches!(r.set_executable(&p("a.txt/x")), Err(RepoError::NotFound(_))),
+        "set_executable under a file is NotFound"
+    );
+    for dir in ["dir", "empty"] {
+        assert!(
+            matches!(r.set_executable(&p(dir)), Err(RepoError::NotAFile(_))),
+            "set_executable on directory `{dir}` is NotAFile"
+        );
+    }
+    assert!(
+        matches!(
+            r.set_executable(&RepoPath::root()),
+            Err(RepoError::NotAFile(_))
+        ),
+        "set_executable on the root is NotAFile"
+    );
+}
+
 fn write_refusals(make: &impl Fn(&[(&str, Fixture)]) -> Box<dyn Repo>) {
     let r = make(&tree());
     assert!(
@@ -342,4 +377,10 @@ fn symlinks(make: &impl Fn(&[(&str, Fixture)]) -> Box<dyn Repo>) {
         Some(EntryKind::Symlink),
         "dangling symlink still a symlink"
     );
+    for path in ["link", "dangling", "dlink/b.txt", "dir/inner", "out/passwd"] {
+        assert!(
+            matches!(r.set_executable(&p(path)), Err(RepoError::Symlink(_))),
+            "set_executable on or through symlink `{path}` is Symlink"
+        );
+    }
 }

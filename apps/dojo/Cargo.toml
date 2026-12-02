@@ -14,6 +14,7 @@ kind = "app"
 anyhow.workspace = true
 clap.workspace = true
 dojo-checks.workspace = true
+dojo-manifest.workspace = true
 dojo-model.workspace = true
 dojo-repo.workspace = true
 dojo-repo-fs.workspace = true

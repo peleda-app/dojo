@@ -64,6 +64,7 @@
 - [ ] Comments inside bodies explain only the non-obvious (STYLE-2).
 - [ ] Every `[[allow]]` in `dojo.toml` has a reason that still holds (EXC-1).
 - [ ] Releases and workflows: actions pinned by SHA, minimal permissions, publishing only from CI (REL-1 to REL-3).
+- [ ] A change to `siblings.toml` came from `dojo siblings bump`, pins pushed commits, and the jobs that check out siblings actually run on the `23 2 * * *` canary schedule (their `if:`), which `DEP-PINS` does not evaluate (REL-4).
 - [ ] Every new or changed file is in English: code, comments, docs, fixtures, commit messages (STYLE-1).
 - [ ] New crate directories drop the repository's package prefix and package names keep it, as its `AGENTS.md` declares (STYLE-4).
 - [ ] New code sits where the layout puts it: `crates/*`, `apps/*`, `packages/*`, `tests/integration`, `tests/load`, `fuzz/`, `docs/` (STYLE-5).

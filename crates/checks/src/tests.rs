@@ -10,6 +10,8 @@ pub(crate) const ASSETS: Assets<'static> = Assets {
     check_unsafe: "#!/usr/bin/env bash\necho check-unsafe\n",
     fuzz_run: "#!/usr/bin/env bash\necho fuzz\n",
     check_fast: "#!/usr/bin/env bash\necho fast\n",
+    siblings_refs: "#!/usr/bin/env bash\necho refs\n",
+    check_ci_siblings: "#!/usr/bin/env bash\necho ci-siblings\n",
     cla: "# CLA\n",
 };
 
@@ -1186,4 +1188,382 @@ fn rules_agents_does_not_require_the_gitignored_local_notes() {
     assert!(!has(&check(&f), CheckId::RULES_AGENTS));
     let f = with(good(), &[("CLAUDE.md", Some("@docs/RULES.md\n"))]);
     assert!(has(&check(&f), CheckId::RULES_AGENTS));
+}
+
+const PIN_A: &str = "0123456789abcdef0123456789abcdef01234567";
+const PIN_B: &str = "fedcba9876543210fedcba9876543210fedcba98";
+
+const PINNED_CI: &str = r#"name: CI
+on:
+  push:
+  schedule:
+    - cron: "41 2 * * *"
+    - cron: '23 2 * * *'
+  workflow_dispatch:
+jobs:
+  check:
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: good
+          persist-credentials: false
+      - id: siblings
+        env:
+          SIBLINGS: ${{ github.event_name == 'schedule' && 'head' || 'pinned' }}
+        run: bash good/scripts/siblings-refs.sh >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: peleda-app/dojo
+          ref: ${{ steps.siblings.outputs.dojo }}
+          path: dojo
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: peleda-app/nc
+          ref: ${{ steps.siblings.outputs.nc }}
+          path: nc
+          token: ${{ secrets.PELEDA_CHECKOUT_TOKEN }}
+          persist-credentials: false
+"#;
+
+const PINNED_DEPLOY: &str = r#"on:
+  push:
+jobs:
+  deploy:
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: siblings
+        run: bash ./scripts/siblings-refs.sh >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: peleda-app/nc
+          ref: ${{ steps.siblings.outputs.nc }}
+          path: ../nc
+          persist-credentials: false
+"#;
+
+fn pinned() -> Files {
+    with(
+        good(),
+        &[
+            (".github/workflows/ci.yml", Some(PINNED_CI)),
+            (".github/workflows/deploy.yml", Some(PINNED_DEPLOY)),
+            ("scripts/siblings-refs.sh", Some(ASSETS.siblings_refs)),
+        ],
+    )
+    .into_iter()
+    .chain([(
+        "siblings.toml".to_owned(),
+        format!("# pins\n[siblings]\ndojo = \"{PIN_A}\"\nnc = \"{PIN_B}\"\n"),
+    )])
+    .collect()
+}
+
+fn pin_findings(files: &Files) -> Vec<String> {
+    let r = check(files);
+    assert_only(&r, CheckId::DEP_PINS);
+    r.findings.iter().map(|f| f.message.clone()).collect()
+}
+
+#[test]
+fn dep_pins_passing_fixture_is_clean() {
+    let r = check(&pinned());
+    assert!(r.findings.is_empty(), "{:#?}", r.findings);
+    let own = with(
+        pinned(),
+        &[(
+            ".github/workflows/self.yml",
+            Some(
+                "on: push\njobs:\n  a:\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          repository: peleda-app/good\n",
+            ),
+        )],
+    );
+    assert!(check(&own).findings.is_empty());
+    let explicit_own = swap(
+        &pinned(),
+        ".github/workflows/deploy.yml",
+        "        with:\n          persist-credentials: false\n      - id: siblings",
+        "        with:\n          repository: ${{ github.repository }}\n          persist-credentials: false\n      - id: siblings",
+    );
+    assert!(check(&explicit_own).findings.is_empty());
+    let empty_toml = with(good(), &[("siblings.toml", Some("[siblings]\n"))]);
+    assert!(check(&empty_toml).findings.is_empty());
+}
+
+#[test]
+fn dep_pins() {
+    let cases: Vec<(Files, &str)> = vec![
+        (
+            swap(
+                &pinned(),
+                ".github/workflows/ci.yml",
+                "ref: ${{ steps.siblings.outputs.dojo }}\n",
+                "",
+            ),
+            "checkout of dojo does not use",
+        ),
+        (
+            swap(
+                &pinned(),
+                ".github/workflows/ci.yml",
+                "outputs.nc }}",
+                "outputs.dojo }}",
+            ),
+            "checkout of nc does not use",
+        ),
+        (
+            swap(
+                &pinned(),
+                ".github/workflows/deploy.yml",
+                "ref: ${{ steps.siblings.outputs.nc }}",
+                "ref: main",
+            ),
+            "checkout of nc does not use",
+        ),
+        (
+            swap(
+                &pinned(),
+                ".github/workflows/ci.yml",
+                "- id: siblings",
+                "- id: refs",
+            ),
+            "without a `siblings` step",
+        ),
+        (
+            swap(
+                &pinned(),
+                ".github/workflows/deploy.yml",
+                "siblings-refs.sh",
+                "other.sh",
+            ),
+            "does not run `bash <checkout>/scripts/siblings-refs.sh`",
+        ),
+        (
+            swap(
+                &pinned(),
+                ".github/workflows/ci.yml",
+                "'head' || 'pinned'",
+                "'pinned' || 'head'",
+            ),
+            "lacks `SIBLINGS:",
+        ),
+        (
+            swap(
+                &pinned(),
+                ".github/workflows/ci.yml",
+                "    - cron: '23 2 * * *'\n",
+                "",
+            ),
+            "nightly canary needs",
+        ),
+        (
+            swap(
+                &pinned(),
+                ".github/workflows/ci.yml",
+                "  workflow_dispatch:\n",
+                "",
+            ),
+            "nightly canary needs",
+        ),
+        (
+            swap(
+                &pinned(),
+                ".github/workflows/ci.yml",
+                "      - id: siblings",
+                "      - id: siblings-later",
+            ),
+            "without a `siblings` step",
+        ),
+        (
+            swap(
+                &pinned(),
+                ".github/workflows/deploy.yml",
+                "        with:\n          persist-credentials: false\n      - id: siblings\n        run: bash ./scripts/siblings-refs.sh >> \"$GITHUB_OUTPUT\"\n",
+                "        with:\n          persist-credentials: false\n",
+            ),
+            "without a `siblings` step",
+        ),
+        (
+            swap(
+                &pinned(),
+                ".github/workflows/deploy.yml",
+                "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n",
+                "",
+            ),
+            "must come after the repository's own checkout",
+        ),
+        (
+            swap(
+                &pinned(),
+                ".github/workflows/deploy.yml",
+                "repository: peleda-app/nc",
+                "repository: peleda-app/${{ inputs.x }}",
+            ),
+            "names no sibling",
+        ),
+        (
+            swap(
+                &pinned(),
+                ".github/workflows/deploy.yml",
+                "        with:\n          repository: peleda-app/nc\n          ref: ${{ steps.siblings.outputs.nc }}\n          path: ../nc\n",
+                "        with: { repository: peleda-app/nc }\n",
+            ),
+            "cannot read",
+        ),
+        (
+            swap(
+                &pinned(),
+                ".github/workflows/deploy.yml",
+                "run: bash ./scripts",
+                "run: ./scripts",
+            ),
+            "does not run `bash <checkout>/scripts/siblings-refs.sh`",
+        ),
+        (
+            swap(
+                &swap(
+                    &pinned(),
+                    ".github/workflows/deploy.yml",
+                    "          ref: ${{ steps.siblings.outputs.nc }}\n",
+                    "",
+                ),
+                ".github/workflows/deploy.yml",
+                "        with:\n          repository: peleda-app/nc",
+                "        with:  # pinned below\n          repository: peleda-app/nc",
+            ),
+            "checkout of nc does not use",
+        ),
+        (
+            swap(
+                &pinned(),
+                ".github/workflows/deploy.yml",
+                "repository: peleda-app/nc",
+                "repository: ${{ github.repository_owner }}/nc",
+            ),
+            "names no sibling",
+        ),
+        (
+            swap(
+                &pinned(),
+                ".github/workflows/deploy.yml",
+                "        with:\n          persist-credentials: false\n      - id: siblings",
+                "        with:\n          repository: someone/tool\n          persist-credentials: false\n      - id: siblings",
+            ),
+            "must come after the repository's own checkout",
+        ),
+        (
+            with(pinned(), &[("siblings.toml", None)]),
+            "siblings.toml is missing",
+        ),
+        (
+            with(
+                pinned(),
+                &[("siblings.toml", Some("[siblings]\ndojo = \"main\"\n"))],
+            ),
+            "malformed",
+        ),
+        (
+            with(
+                pinned(),
+                &[(
+                    "siblings.toml",
+                    Some(&format!(
+                        "[siblings]\nnc = \"{PIN_B}\"\ndojo = \"{PIN_A}\"\n"
+                    )),
+                )],
+            ),
+            "malformed",
+        ),
+        (
+            with(
+                pinned(),
+                &[(
+                    "siblings.toml",
+                    Some(&format!("[siblings]\ndojo = \"{PIN_A}\"\n")),
+                )],
+            ),
+            "checks out nc, which siblings.toml does not pin",
+        ),
+        (
+            swap(
+                &pinned(),
+                "siblings.toml",
+                "nc = ",
+                "nc = \"0000000000000000000000000000000000000000\"\nzz = ",
+            ),
+            "pins zz, which no workflow checks out",
+        ),
+        (
+            with(
+                good(),
+                &[(
+                    "siblings.toml",
+                    Some(&format!("[siblings]\ndojo = \"{PIN_A}\"\n")),
+                )],
+            ),
+            "pins dojo, which no workflow checks out",
+        ),
+        (
+            with(pinned(), &[("scripts/siblings-refs.sh", None)]),
+            "scripts/siblings-refs.sh is missing",
+        ),
+    ];
+    for (files, expected) in cases {
+        let messages = pin_findings(&files);
+        assert!(
+            messages.iter().any(|m| m.contains(expected)),
+            "expected `{expected}` in {messages:#?}"
+        );
+    }
+}
+
+#[test]
+fn dep_pins_does_not_follow_a_symlinked_siblings_file() {
+    let r = run(
+        &repo("good", &with(pinned(), &[("siblings.toml", None)]))
+            .with_symlink("siblings.toml", "/etc/passwd"),
+        &registry(),
+        &ASSETS,
+    );
+    assert!(
+        r.findings
+            .iter()
+            .any(|f| f.check == CheckId::DEP_PINS && f.message.contains("cannot be read")),
+        "{:#?}",
+        r.findings
+    );
+}
+
+#[test]
+fn shared_scripts_compares_the_sibling_scripts() {
+    for path in ["scripts/siblings-refs.sh", "scripts/check-ci-siblings.sh"] {
+        let r = check(&with(pinned(), &[(path, Some("edited\n"))]));
+        assert!(
+            r.findings
+                .iter()
+                .any(|f| f.check == CheckId::SHARED_SCRIPTS && f.path.as_deref() == Some(path)),
+            "{path}: {:#?}",
+            r.findings
+        );
+    }
+}
+
+#[test]
+fn dep_pins_accepts_the_ci_template() {
+    let template = include_str!("../../../templates/ci.yml").replace("{repo}", "good");
+    let files = with(
+        good(),
+        &[
+            (".github/workflows/ci.yml", Some(&template)),
+            ("scripts/siblings-refs.sh", Some(ASSETS.siblings_refs)),
+            (
+                "siblings.toml",
+                Some(&format!("[siblings]\ndojo = \"{PIN_A}\"\n")),
+            ),
+        ],
+    );
+    let r = check(&files);
+    assert!(r.findings.is_empty(), "{:#?}", r.findings);
 }

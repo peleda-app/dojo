@@ -10,6 +10,8 @@ const ASSETS: Assets<'static> = Assets {
     check_unsafe: "#!cu\n",
     fuzz_run: "#!fr\n",
     check_fast: "#!cf\n",
+    siblings_refs: "#!sr\n",
+    check_ci_siblings: "#!ccs\n",
     cla: "# CLA\n",
 };
 

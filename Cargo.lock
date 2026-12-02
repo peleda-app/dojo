@@ -123,6 +123,7 @@ dependencies = [
  "anyhow",
  "clap",
  "dojo-checks",
+ "dojo-manifest",
  "dojo-model",
  "dojo-repo",
  "dojo-repo-fs",

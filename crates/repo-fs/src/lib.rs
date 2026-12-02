@@ -80,6 +80,10 @@ impl Repo for FsRepo {
         }
         self.root.write(path, bytes)
     }
+
+    fn set_executable(&self, path: &RepoPath) -> Result<(), RepoError> {
+        self.root.set_executable(path)
+    }
 }
 
 fn io_error(path: &str, e: impl std::fmt::Display) -> RepoError {

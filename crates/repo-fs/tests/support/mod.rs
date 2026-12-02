@@ -34,6 +34,9 @@ impl Repo for Held {
     fn write(&self, path: &RepoPath, bytes: &[u8]) -> Result<(), RepoError> {
         self.repo.write(path, bytes)
     }
+    fn set_executable(&self, path: &RepoPath) -> Result<(), RepoError> {
+        self.repo.set_executable(path)
+    }
 }
 
 pub fn build(fixtures: &[(&str, Fixture)]) -> Held {

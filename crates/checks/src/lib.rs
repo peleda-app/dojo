@@ -10,6 +10,7 @@ mod deps;
 mod files;
 mod license;
 mod modules;
+mod pins;
 mod scan;
 mod walk;
 
@@ -22,6 +23,10 @@ pub use context::{
 pub use deps::git_repo;
 pub use files::{shared_script, shared_script_paths};
 pub use license::same_license;
+pub use pins::{
+    CANARY_CRON, CHECK_CI_SIBLINGS, SIBLINGS_ENV, SIBLINGS_FILE, SIBLINGS_REFS, sibling_ref,
+    workflow_paths, workflow_siblings,
+};
 pub use scan::{RustFacts, scan};
 pub use walk::{MAX_DEPTH, MAX_ENTRIES, Tree, skipped, walk};
 
@@ -65,6 +70,11 @@ pub const CHECKS: &[Check] = &[
         name: "dependency direction",
         ids: &[CheckId::DEP_DIRECTION, CheckId::DEP_UNKNOWN],
         run: deps::direction,
+    },
+    Check {
+        name: "sibling pins",
+        ids: &[CheckId::DEP_PINS],
+        run: pins::pins,
     },
     Check {
         name: "module docs",

@@ -204,3 +204,20 @@ fn root_reached_through_a_symlink_is_resolved_once() {
     assert!(FsRepo::open(held.root().join("repo/a")).is_err());
     assert!(FsRepo::open(held.root().join("missing")).is_err());
 }
+
+#[test]
+fn set_executable_adds_execute_where_read_is_allowed_and_never_follows() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let held = with_outside();
+    let file = held.root().join("repo/a.txt");
+    let secret = held.root().join("outside/secret");
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o640)).unwrap();
+    std::fs::set_permissions(&secret, std::fs::Permissions::from_mode(0o600)).unwrap();
+    held.set_executable(&p("a.txt")).unwrap();
+    let mode = std::fs::metadata(&file).unwrap().permissions().mode() & 0o7777;
+    assert_eq!(mode, 0o750);
+    symlink("../outside/secret", held.root().join("repo/link"));
+    assert_symlink(held.set_executable(&p("link")), "chmod through a symlink");
+    let mode = std::fs::metadata(&secret).unwrap().permissions().mode() & 0o7777;
+    assert_eq!(mode, 0o600, "the target is untouched");
+}

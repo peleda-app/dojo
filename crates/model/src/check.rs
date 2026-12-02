@@ -34,6 +34,7 @@ ids! {
     LIC_CLA = "LIC-CLA", Error;
     DEP_DIRECTION = "DEP-DIRECTION", Error;
     DEP_UNKNOWN = "DEP-UNKNOWN", Warning;
+    DEP_PINS = "DEP-PINS", Error;
     MOD_MANIFEST = "MOD-MANIFEST", Error;
     MOD_DOCS = "MOD-DOCS", Error;
     MOD_LINTS = "MOD-LINTS", Error;

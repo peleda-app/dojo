@@ -14,6 +14,8 @@ The checks `dojo check` runs over one repository. Library: it reads through `dyn
 | `read_text(repo, path, max)` | `Missing`, `Found` (lossy UTF-8) or `Unreadable` (symlink, directory, over `max`) |
 | `same_license(a, b)` | equal SPDX expressions up to whitespace and the order of `OR` terms |
 | `shared_script_paths(tree)`, `shared_script(assets, path)` | every copy of a shared script at the root or in a nested layer, plus `<dir>/fuzz/run.sh` beside every nested `<dir>/fuzz/Cargo.toml`, in path order; the embedded script a path must hold |
+| `workflow_paths(tree)`, `workflow_siblings(repo, tree, own)` | the root `.github/workflows/*.yml` and `*.yaml`, in path order; every sibling an `actions/checkout` step names as `peleda-app/<name>` (not `own`), unreadable workflows skipped |
+| `sibling_ref(name)`, `SIBLINGS_FILE`, `SIBLINGS_REFS`, `CHECK_CI_SIBLINGS`, `SIBLINGS_ENV`, `CANARY_CRON` | the exact strings `DEP-PINS` requires (REL-4) |
 | `git_repo(url)` | the repository a `github.com/peleda-app/<name>` URL names |
 
 ## Limits
@@ -22,4 +24,4 @@ Manifests: 1 MiB (`dojo-manifest`). Rust sources: 4 MiB (`MAX_SOURCE`), larger o
 
 ## Tests
 
-Every check id has a passing fixture (`good_repository_is_clean`) and a failing one in `src/tests.rs`, over `dojo-repo-memory`; a test fails when an id in the catalog has no failing fixture. `tests/load.rs` (`#[ignore]`, `mise run load`) checks a synthetic repository with 3 000 crates and 30 000 files and expects it under 5 s in release and 10 s in debug.
+Every check id has a passing fixture (`good_repository_is_clean`) and a failing one in `src/tests.rs`, over `dojo-repo-memory`; a test fails when an id in the catalog has no failing fixture. `DEP-PINS` also has a pinned passing fixture (two workflows, dojo and a private sibling), the CI template as a passing fixture, a symlinked `siblings.toml` and 20 failing variants. `tests/load.rs` (`#[ignore]`, `mise run load`) checks a synthetic repository with 3 000 crates and 30 000 files and expects it under 5 s in release and 10 s in debug.

@@ -77,4 +77,12 @@ pub trait Repo: Send + Sync {
     /// when a file stands where a parent directory should be; nothing is written then.
     /// The root itself is not a file: writing it is `InvalidPath`.
     fn write(&self, path: &RepoPath, bytes: &[u8]) -> Result<(), RepoError>;
+
+    /// Makes the regular file `path` executable by everyone who may read it; its contents stay.
+    ///
+    /// Idempotent. `NotFound` when nothing is there, `NotAFile` for a directory (the root
+    /// included) or special file, `Symlink` when `path` or a directory on the way is a
+    /// symlink; nothing changes then. Where the platform has no executable bit it
+    /// succeeds without changing anything.
+    fn set_executable(&self, path: &RepoPath) -> Result<(), RepoError>;
 }

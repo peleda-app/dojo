@@ -12,6 +12,10 @@ pub struct Assets<'a> {
     pub fuzz_run: &'a str,
     /// `scripts/check-fast.sh`.
     pub check_fast: &'a str,
+    /// `scripts/siblings-refs.sh`, which prints the pins of `siblings.toml` for `$GITHUB_OUTPUT`.
+    pub siblings_refs: &'a str,
+    /// `scripts/check-ci-siblings.sh`, which checks that CI checks out the siblings Cargo needs.
+    pub check_ci_siblings: &'a str,
     /// `CLA.md` of noncommercial repositories.
     pub cla: &'a str,
 }
@@ -34,6 +38,8 @@ mod tests {
             check_unsafe: "",
             fuzz_run: "",
             check_fast: "",
+            siblings_refs: "",
+            check_ci_siblings: "",
             cla: "",
         };
         assert_eq!(a.rules_header(), RULES_HEADER);

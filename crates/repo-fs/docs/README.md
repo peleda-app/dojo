@@ -12,9 +12,9 @@
 
 ## How
 
-On Unix the root is held as a directory descriptor. Every operation descends one component at a time with `openat(O_DIRECTORY | O_NOFOLLOW)`, then opens the final component with `O_NOFOLLOW | O_NONBLOCK` and checks it with `fstat`. A file or directory replaced by a symlink between a listing and a read is refused by the kernel (`ELOOP`), not raced; a FIFO cannot block a read. File sizes are checked with `fstat` before reading and the read itself is capped at `max_len + 1` bytes, so a sparse 16 GiB file costs nothing. Writes create missing parents with `mkdirat` from the same descriptors.
+On Unix the root is held as a directory descriptor. Every operation descends one component at a time with `openat(O_DIRECTORY | O_NOFOLLOW)`, then opens the final component with `O_NOFOLLOW | O_NONBLOCK` and checks it with `fstat`. A file or directory replaced by a symlink between a listing and a read is refused by the kernel (`ELOOP`), not raced; a FIFO cannot block a read. File sizes are checked with `fstat` before reading and the read itself is capped at `max_len + 1` bytes, so a sparse 16 GiB file costs nothing. Writes create missing parents with `mkdirat` from the same descriptors. `set_executable` opens the file the same way and changes its mode with `fchmod` on that descriptor, adding execute wherever read is allowed (`0644` becomes `0755`).
 
-On other platforms each component is checked with `symlink_metadata` before use (best effort, not race-free).
+On other platforms each component is checked with `symlink_metadata` before use (best effort, not race-free); `set_executable` only checks the path, as there is no executable bit.
 
 Not detected: hard links (they are ordinary files), and bind mounts inside the tree.
 
@@ -23,4 +23,4 @@ Listings skip names that cannot be a `RepoPath` component (not UTF-8, containing
 ## Tests
 
 - `tests/conformance.rs`: the `dojo-repo` suite over real temporary directories, symlinks included.
-- `tests/attack.rs`: a symlink to `/etc`; a symlinked directory inside the root pointing outside (read, list, stat, write, write with parents, overwrite; outside untouched); a symlinked file pointing outside is not overwritten; `..` cannot be expressed and `..` symlinks are not followed; a file and a directory replaced by symlinks between list and read; a thread swapping a directory with a symlink in a loop during 20 000 reads never leaks outside content; a sparse 16 GiB file is `TooLarge` at once; a FIFO is refused without blocking; odd names are skipped; a root reached through a symlink.
+- `tests/attack.rs`: a symlink to `/etc`; a symlinked directory inside the root pointing outside (read, list, stat, write, write with parents, overwrite; outside untouched); a symlinked file pointing outside is not overwritten; `..` cannot be expressed and `..` symlinks are not followed; a file and a directory replaced by symlinks between list and read; a thread swapping a directory with a symlink in a loop during 20 000 reads never leaks outside content; a sparse 16 GiB file is `TooLarge` at once; a FIFO is refused without blocking; `set_executable` adds execute where read is allowed and never changes a symlink's target; odd names are skipped; a root reached through a symlink.
