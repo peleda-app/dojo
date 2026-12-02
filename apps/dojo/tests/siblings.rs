@@ -377,4 +377,19 @@ fn check_ci_siblings_accepts_pinned_checkouts() {
     let out = ci_siblings(ws, &without);
     assert_eq!(out.status.code(), Some(1), "{out:?}");
     assert!(text(&out.stderr).contains("too few siblings"));
+
+    let stale = "version = 4\n\n[[package]]\nname = \"app\"\nversion = \"0.0.0\"\n";
+    write(&app, "Cargo.lock", stale);
+    let out = ci_siblings(ws, CI);
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(fs::read_to_string(app.join("Cargo.lock")).unwrap(), stale);
+
+    write(&ws.join("sib"), "Cargo.toml", "not toml");
+    let out = ci_siblings(ws, CI);
+    assert_eq!(out.status.code(), Some(2), "{out:?}");
+    assert!(
+        text(&out.stderr).contains("cargo fetch failed for Cargo.toml"),
+        "{out:?}"
+    );
+    assert_eq!(fs::read_to_string(app.join("Cargo.lock")).unwrap(), stale);
 }
